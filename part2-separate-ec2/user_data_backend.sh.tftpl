@@ -1,0 +1,43 @@
+#!/bin/bash
+# Flask backend instance: installs Python, clones the code and starts Flask on port 5000
+set -euxo pipefail
+exec > >(tee /var/log/user-data.log | logger -t user-data -s 2>/dev/console) 2>&1
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y python3 python3-venv python3-pip git curl
+python3 --version
+
+git clone --branch ${repo_branch} ${repo_url} /opt/app
+
+cd /opt/app/backend
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+cat > /opt/app/backend/.env <<'EOF'
+MONGO_URI=${mongo_uri}
+DB_NAME=${db_name}
+EOF
+chmod 600 /opt/app/backend/.env
+chown -R ubuntu:ubuntu /opt/app
+
+cat > /etc/systemd/system/flask-backend.service <<'EOF'
+[Unit]
+Description=Flask backend
+After=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/app/backend
+EnvironmentFile=/opt/app/backend/.env
+ExecStart=/opt/app/backend/venv/bin/gunicorn --bind 0.0.0.0:5000 --workers 2 app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now flask-backend
+sleep 3
+curl -s http://localhost:5000/api
+echo "user-data finished"

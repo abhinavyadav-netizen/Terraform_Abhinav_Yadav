@@ -1,0 +1,4 @@
+# Copy this file to terraform.tfvars and put your real values.
+# terraform.tfvars is in .gitignore, so the password never goes to GitHub.
+mongo_uri = "mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority"
+db_name   = "flask_assignment"
