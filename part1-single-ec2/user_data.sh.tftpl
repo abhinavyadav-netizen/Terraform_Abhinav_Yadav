@@ -1,0 +1,74 @@
+#!/bin/bash
+# Runs once on first boot: installs Python + Node.js and starts Flask (5000) and Express (3000)
+set -euxo pipefail
+exec > >(tee /var/log/user-data.log | logger -t user-data -s 2>/dev/console) 2>&1
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y python3 python3-venv python3-pip git curl ca-certificates
+
+# Node.js 20 from NodeSource
+curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+apt-get install -y nodejs
+python3 --version
+node --version
+
+# Get the application code
+git clone --branch ${repo_branch} ${repo_url} /opt/app
+
+# ---------- Flask backend ----------
+cd /opt/app/backend
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+cat > /opt/app/backend/.env <<'EOF'
+MONGO_URI=${mongo_uri}
+DB_NAME=${db_name}
+EOF
+chmod 600 /opt/app/backend/.env
+
+# ---------- Express frontend ----------
+cd /opt/app/frontend
+npm install --omit=dev
+
+chown -R ubuntu:ubuntu /opt/app
+
+# ---------- systemd services so both apps start now and after reboot ----------
+cat > /etc/systemd/system/flask-backend.service <<'EOF'
+[Unit]
+Description=Flask backend
+After=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/app/backend
+EnvironmentFile=/opt/app/backend/.env
+ExecStart=/opt/app/backend/venv/bin/gunicorn --bind 0.0.0.0:5000 --workers 2 app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/express-frontend.service <<'EOF'
+[Unit]
+Description=Express frontend
+After=network-online.target flask-backend.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/app/frontend
+Environment=PORT=3000
+Environment=BACKEND_URL=http://localhost:5000
+ExecStart=/usr/bin/node server.js
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now flask-backend express-frontend
+sleep 5
+curl -s http://localhost:5000/api
+curl -s -o /dev/null -w "frontend HTTP %%{http_code}\n" http://localhost:3000
+echo "user-data finished"
