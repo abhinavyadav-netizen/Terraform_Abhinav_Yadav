@@ -1,0 +1,12 @@
+{
+  "name": "express-frontend",
+  "version": "1.0.0",
+  "description": "Express frontend that sends the form data to the Flask backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

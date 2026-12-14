@@ -1,0 +1,6 @@
+[
+    {"id": 1, "name": "Aman Sharma", "course": "DevOps", "city": "Delhi"},
+    {"id": 2, "name": "Priya Verma", "course": "Python", "city": "Mumbai"},
+    {"id": 3, "name": "Rohit Singh", "course": "Linux", "city": "Pune"},
+    {"id": 4, "name": "Neha Gupta", "course": "Cloud", "city": "Bengaluru"}
+]
